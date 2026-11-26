@@ -1,6 +1,6 @@
-= 0.1.0-dev (2025 Nov xx)
+= 0.1.0-dev (2026 Dec xx)
 :revnumber: 0.1.0
-:revdate: 2025-11-xx
+:revdate: 2026-12-xx
 :revremark: -dev
 
-* initial release
+* update: Session `NAMESPACE` renamed to `SESSION_NAME`.

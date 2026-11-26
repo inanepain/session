@@ -24,6 +24,7 @@ declare(strict_types = 1);
 
 namespace Inane\Session;
 
+use Inane\Stdlib\Exception\InvalidArgumentException;
 use Inane\Stdlib\Exception\RuntimeException;
 
 use function class_exists;
@@ -51,7 +52,7 @@ abstract class SessionNamespace {
      *
      * @var string
      */
-    protected const string NAMESPACE = 'default';
+    protected const string SESSION_NAME = 'default';
 
     /**
      * Optional fallback namespace if const is not set.
@@ -59,7 +60,7 @@ abstract class SessionNamespace {
      *
      * @return string
      */
-    protected static function getDefaultNamespace(): string {
+    protected static function getDefaultSessionName(): string {
         return 'default';
     }
 
@@ -68,16 +69,15 @@ abstract class SessionNamespace {
      *
      * @return string
      */
-    protected static function namespace(): string {
-        $ns = defined('static::NAMESPACE') ? static::NAMESPACE : '';
-
-        return $ns !== '' ? $ns : static::getDefaultNamespace();
+    protected static function sessionName(): string {
+        return defined('static::SESSION_NAME') ? static::SESSION_NAME : static::getDefaultSessionName();
     }
 
     /**
-     * Ensure session is initialised and namespace exists.
+     * Ensure a session is initialised and namespace exists.
      *
      * @return void
+     * @throws RuntimeException|InvalidArgumentException
      */
     private static function boot(): void {
         if (!class_exists(SessionManager::class)) {
@@ -85,7 +85,7 @@ abstract class SessionNamespace {
         }
 
         SessionManager::init();
-        $ns = static::namespace();
+        $ns = static::sessionName();
         if ($ns !== SessionManager::currentNamespace()) {
             SessionManager::namespace($ns);
         }
