@@ -97,6 +97,37 @@ final class SessionManagerTest extends TestCase {
 
 //    public function testRemex
 
+    public function testFlashSurvivesOneRequest(): void {
+        SessionManager::flash('notice', 'saved');
+
+        $this->nextRequest();
+        $this->assertSame('saved', SessionManager::getFlash('notice'));
+
+        $this->nextRequest();
+        $this->assertFalse(SessionManager::hasFlash('notice'));
+    }
+
+    public function testUnreadFlashExpires(): void {
+        SessionManager::flash('notice', 'saved');
+        SessionManager::flash('again', 'first');
+
+        $this->nextRequest();
+        SessionManager::flash('again', 'second');
+
+        $this->nextRequest();
+        $this->assertFalse(SessionManager::hasFlash('notice'));
+        $this->assertSame('second', SessionManager::getFlash('again'));
+    }
+
+    /**
+     * Initialises the manager again, as a new request would.
+     */
+    private function nextRequest(): void {
+        session_write_close();
+        new \ReflectionClass(SessionManager::class)->getProperty('initialised')->setValue(null, false);
+        SessionManager::init();
+    }
+
     public function testClearAndAll(): void {
         SessionManager::set('a', 1);
         SessionManager::set('b', 2);

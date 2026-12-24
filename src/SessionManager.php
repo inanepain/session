@@ -28,6 +28,8 @@ use Inane\Stdlib\Exception\{
     InvalidArgumentException,
     RuntimeException};
 
+use function array_fill_keys;
+use function array_keys;
 use function array_merge;
 use function ini_get;
 use function ini_set;
@@ -72,6 +74,9 @@ class SessionManager {
 
     /** @var string Key used for flash data inside $_SESSION */
     private static string $flashKey = '__flash__';
+
+    /** @var string Key listing the flash values carried over from an earlier request */
+    private static string $staleFlashKey = '__flash_stale__';
 
     /** @var int Inactivity timeout in seconds (default 30 min) */
     private static int $timeout = 1800;
@@ -167,7 +172,7 @@ class SessionManager {
         // -----------------------------------------------------------------
         self::regenerateIfNeeded();   // periodic ID regeneration
         self::checkTimeout();         // inactivity timeout
-        self::clearFlash();           // remove stale flash data
+        self::ageFlash();             // remove stale flash data
     }
     #endregion Initialisation
 
@@ -318,7 +323,7 @@ class SessionManager {
 
     #region Flash Messages
     /**
-     * Store a flash value – available only for the **next** request.
+     * Store a flash value – available until read, at the latest during the **next** request.
      *
      * @param string $key   Flash key.
      * @param mixed  $value Any serializable value.
@@ -331,6 +336,8 @@ class SessionManager {
             $_SESSION[self::$flashKey] = [];
         }
         $_SESSION[self::$flashKey][$key] = $value;
+        // A value set again is new and gets another request.
+        unset($_SESSION[self::$staleFlashKey][$key]);
     }
 
     /**
@@ -344,7 +351,7 @@ class SessionManager {
     public static function getFlash(string $key, $default = null) {
         self::ensureInitialised();
         $value = $_SESSION[self::$flashKey][$key] ?? $default;
-        unset($_SESSION[self::$flashKey][$key]);
+        unset($_SESSION[self::$flashKey][$key], $_SESSION[self::$staleFlashKey][$key]);
 
         return $value;
     }
@@ -363,16 +370,18 @@ class SessionManager {
     }
 
     /**
-     * Remove **all** stale flash data.
+     * Removes flash values no request has read in time.
      *
-     * Called automatically on every request after `init()`.
+     * Values from the previous request are kept and marked, marked values are removed.
+     *
+     * Called automatically on every request by `init()`.
      *
      * @return void
      */
-    private static function clearFlash(): void {
-        if (isset($_SESSION[self::$flashKey])) {
-            unset($_SESSION[self::$flashKey]);
-        }
+    private static function ageFlash(): void {
+        foreach(array_keys($_SESSION[self::$staleFlashKey] ?? []) as $key) unset($_SESSION[self::$flashKey][$key]);
+
+        $_SESSION[self::$staleFlashKey] = array_fill_keys(array_keys($_SESSION[self::$flashKey] ?? []), true);
     }
     #endregion Flash Messages
 
