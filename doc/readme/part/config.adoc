@@ -27,4 +27,6 @@ SessionManager::init([
 ]);
 ----
 
-CAUTION: Choose persistence with the `init()` options. `enableRememberMe()` is called on an active session, where PHP refuses to change the cookie lifetime, so it currently only raises a warning and regenerates the ID. There is no method to disable a persistent session; `destroy()` ends it.
+A session can also be remembered after it has started, with `enableRememberMe()`. The lifetime is stored in the session, so later requests keep it without the option. A remembered session may be idle for that whole lifetime before it times out. There is no method to disable a persistent session; `destroy()` ends it.
+
+NOTE: Requests from other visitors collect old session data using their own `gc_maxlifetime`. When sharing a save path, set `gc_maxlifetime` to at least the remembered lifetime for every request.

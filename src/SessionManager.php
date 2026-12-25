@@ -35,6 +35,7 @@ use function ini_get;
 use function ini_set;
 use function is_int;
 use function is_string;
+use function max;
 use function session_destroy;
 use function session_gc;
 use function session_get_cookie_params;
@@ -43,6 +44,7 @@ use function session_name;
 use function session_regenerate_id;
 use function session_start;
 use function session_status;
+use function session_write_close;
 use function setcookie;
 use function time;
 
@@ -77,6 +79,9 @@ class SessionManager {
 
     /** @var string Key listing the flash values carried over from an earlier request */
     private static string $staleFlashKey = '__flash_stale__';
+
+    /** @var string Key holding the lifetime of a remembered session */
+    private static string $rememberKey = '__remember__';
 
     /** @var int Inactivity timeout in seconds (default 30 min) */
     private static int $timeout = 1800;
@@ -163,15 +168,25 @@ class SessionManager {
             throw new RuntimeException('Failed to start the session.');
         }
 
-        session_gc();
-
         self::$initialised = true;
 
         // -----------------------------------------------------------------
         // Security housekeeping (now safe post-start)
         // -----------------------------------------------------------------
+        // Must run first: anything that regenerates the ID counts as activity.
+        self::checkTimeout();
+
+        $remembered = $_SESSION[self::$rememberKey] ?? null;
+        if ($config['remember_me'] && $remembered === null) {
+            $_SESSION[self::$rememberKey] = $config['cookie_lifetime'];
+            self::regenerate();       // sends the persistent cookie
+        } elseif ($remembered !== null) {
+            self::applyLifetime($remembered);
+        }
+
+        session_gc();
+
         self::regenerateIfNeeded();   // periodic ID regeneration
-        self::checkTimeout();         // inactivity timeout
         self::ageFlash();             // remove stale flash data
     }
     #endregion Initialisation
@@ -186,7 +201,7 @@ class SessionManager {
      *
      * @return void
      *
-     * @throws RuntimeException If session initialization or regeneration fails.
+     * @throws RuntimeException If session initialisation or regeneration fails.
      */
     public static function enableRememberMe(int|string|Timespan $lifetime = '30days'): void {
         $lifetime = match (true) {
@@ -197,8 +212,32 @@ class SessionManager {
         };
 
         self::ensureInitialised();
+        $_SESSION[self::$rememberKey] = $lifetime;
+        self::applyLifetime($lifetime);
+        self::regenerate(true);  // New ID for security, sends the cookie with the new lifetime
+    }
+
+    /**
+     * Restarts the session with the given cookie and data lifetime.
+     *
+     * PHP does not allow these settings to change while a session is active.
+     *
+     * @param int $lifetime Lifetime in seconds.
+     *
+     * @return void
+     *
+     * @throws RuntimeException If the session cannot be restarted.
+     */
+    private static function applyLifetime(int $lifetime): void {
+        if ((int)ini_get('session.cookie_lifetime') === $lifetime) return;
+
+        session_write_close();
         ini_set('session.cookie_lifetime', (string)$lifetime);
-        self::regenerate(true);  // Regenerate ID on enabling for security
+        ini_set('session.gc_maxlifetime', (string)max($lifetime, (int)ini_get('session.gc_maxlifetime')));
+
+        if (!session_start()) {
+            throw new RuntimeException('Failed to restart the session.');
+        }
     }
 
     /**
@@ -441,17 +480,19 @@ class SessionManager {
     }
 
     /**
-     * Check for inactivity and destroy the session if timed out.
+     * Check for inactivity and discard the session data if timed out.
+     *
+     * A remembered session is allowed to be idle for its whole lifetime.
      *
      * @return void
      */
     private static function checkTimeout(): void {
         $lastActivity = self::get('__last_activity__', time());
-        if (time() - $lastActivity > self::$timeout) {
-            self::destroy();
+        $timeout = max(self::$timeout, $_SESSION[self::$rememberKey] ?? 0);
 
-            return;
-        }
+        // The emptied session is given a new ID by regenerateIfNeeded().
+        if (time() - $lastActivity > $timeout) $_SESSION = [];
+
         self::updateActivity();
     }
 

@@ -168,7 +168,9 @@ SessionManager::init([
 ]);
 ----
 
-CAUTION: Choose persistence with the `init()` options. `enableRememberMe()` is called on an active session, where PHP refuses to change the cookie lifetime, so it currently only raises a warning and regenerates the ID. There is no method to disable a persistent session; `destroy()` ends it.
+A session can also be remembered after it has started, with `enableRememberMe()`. The lifetime is stored in the session, so later requests keep it without the option. A remembered session may be idle for that whole lifetime before it times out. There is no method to disable a persistent session; `destroy()` ends it.
+
+NOTE: Requests from other visitors collect old session data using their own `gc_maxlifetime`. When sharing a save path, set `gc_maxlifetime` to at least the remembered lifetime for every request.
 
 :leveloffset!:
 
@@ -231,7 +233,7 @@ All methods are static. Call `init()` first; only `init()`, `setTimeout()`, `set
 [cols="2,3a"]
 |===
 | Method | Description
-| `enableRememberMe(int\|string\|Timespan $lifetime = '30days'): void` | Set the cookie lifetime in seconds, as a duration or `Timespan`, and regenerate the ID. See the caution in Configuration.
+| `enableRememberMe(int\|string\|Timespan $lifetime = '30days'): void` | Set the cookie lifetime in seconds, as a duration or `Timespan`, and regenerate the ID. Also remembered on later requests; see Configuration.
 | `isRememberMe(): bool` | Currently persistent?
 |===
 
@@ -284,7 +286,7 @@ SessionManager::namespace('default'); // Switch back
 
 * **Defaults**: HTTP-only, SameSite=Lax, strict mode enabled.
 * **Regeneration**: `init()` regenerates the ID when the last regeneration is more than 10min old; manual via `regenerate()`.
-* **Timeouts**: `init()` checks for 30min of inactivity, but regeneration runs first and counts as activity, so with the default intervals the check does not currently fire. Do not rely on it; store and check your own timestamp.
+* **Timeouts**: `init()` discards the session data after 30min of inactivity and continues with a new ID; a remembered session is allowed its remember lifetime.
 * **Persistent Sessions**: Use secure cookies; validate user on resume (e.g., DB token).
 * **Large Data**: Avoid storing files/objects; use DB/Redis for >1MB.
 

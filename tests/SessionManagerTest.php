@@ -47,6 +47,7 @@ final class SessionManagerTest extends TestCase {
             }
         }
         SessionManager::init();
+        SessionManager::namespace('default');
     }
 
     protected function tearDown(): void {
@@ -95,8 +96,6 @@ final class SessionManagerTest extends TestCase {
         $this->assertSame('x', SessionManager::getFlash('notice', 'x'));
     }
 
-//    public function testRemex
-
     public function testFlashSurvivesOneRequest(): void {
         SessionManager::flash('notice', 'saved');
 
@@ -119,13 +118,95 @@ final class SessionManagerTest extends TestCase {
         $this->assertSame('second', SessionManager::getFlash('again'));
     }
 
+    public function testIdleSessionTimesOutAndStaysUsable(): void {
+        SessionManager::set('user', 'sam');
+        $id = SessionManager::id();
+
+        $this->idle(3600);
+        $this->nextRequest();
+
+        $this->assertFalse(SessionManager::has('user'));
+        $this->assertNotSame($id, SessionManager::id());
+
+        SessionManager::set('user', 'alex');
+        $this->assertSame('alex', SessionManager::get('user'));
+    }
+
+    public function testActiveSessionDoesNotTimeOut(): void {
+        SessionManager::set('user', 'sam');
+
+        $this->idle(900);
+        $this->nextRequest();
+
+        $this->assertSame('sam', SessionManager::get('user'));
+    }
+
+    public function testEnableRememberMeSetsCookieLifetime(): void {
+        SessionManager::set('user', 'sam');
+
+        SessionManager::enableRememberMe(86400);
+
+        $this->assertTrue(SessionManager::isRememberMe());
+        $this->assertSame(86400, session_get_cookie_params()['lifetime']);
+        $this->assertSame('86400', ini_get('session.gc_maxlifetime'));
+        $this->assertSame('sam', SessionManager::get('user'));
+    }
+
+    public function testRememberMeLastsIntoLaterRequests(): void {
+        SessionManager::set('user', 'sam');
+        SessionManager::enableRememberMe(86400);
+
+        $this->idle(3600);
+        $this->nextRequest();
+
+        $this->assertSame(86400, session_get_cookie_params()['lifetime']);
+        $this->assertSame('sam', SessionManager::get('user'));
+    }
+
+    public function testRememberMeExpiresAfterItsLifetime(): void {
+        SessionManager::set('user', 'sam');
+        SessionManager::enableRememberMe(86400);
+
+        $this->idle(90000);
+        $this->nextRequest();
+
+        $this->assertFalse(SessionManager::has('user'));
+        $this->assertFalse(SessionManager::isRememberMe());
+    }
+
+    public function testRememberMeOptionAppliesToExistingSession(): void {
+        SessionManager::set('user', 'sam');
+        $id = SessionManager::id();
+
+        $this->nextRequest(['remember_me' => true]);
+        $this->assertNotSame($id, SessionManager::id());
+
+        $this->idle(3600);
+        $this->nextRequest();
+
+        $this->assertSame(2592000, session_get_cookie_params()['lifetime']);
+        $this->assertSame('sam', SessionManager::get('user'));
+    }
+
+    /**
+     * Ages the session, as if no request had been made for a while.
+     *
+     * @param int $seconds Idle time.
+     */
+    private function idle(int $seconds): void {
+        $_SESSION['default']['__last_activity__'] = time() - $seconds;
+        $_SESSION['default']['__last_regen__'] = time() - $seconds;
+    }
+
     /**
      * Initialises the manager again, as a new request would.
+     *
+     * @param array<string, mixed> $options Session options.
      */
-    private function nextRequest(): void {
+    private function nextRequest(array $options = []): void {
         session_write_close();
         new \ReflectionClass(SessionManager::class)->getProperty('initialised')->setValue(null, false);
-        SessionManager::init();
+        SessionManager::init($options);
     }
 
     public function testClearAndAll(): void {

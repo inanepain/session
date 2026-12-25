@@ -2,6 +2,6 @@
 
 * **Defaults**: HTTP-only, SameSite=Lax, strict mode enabled.
 * **Regeneration**: `init()` regenerates the ID when the last regeneration is more than 10min old; manual via `regenerate()`.
-* **Timeouts**: `init()` checks for 30min of inactivity, but regeneration runs first and counts as activity, so with the default intervals the check does not currently fire. Do not rely on it; store and check your own timestamp.
+* **Timeouts**: `init()` discards the session data after 30min of inactivity and continues with a new ID; a remembered session is allowed its remember lifetime.
 * **Persistent Sessions**: Use secure cookies; validate user on resume (e.g., DB token).
 * **Large Data**: Avoid storing files/objects; use DB/Redis for >1MB.

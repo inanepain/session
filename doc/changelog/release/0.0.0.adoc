@@ -4,5 +4,7 @@
 :revremark: -dev
 
 * update: Session `NAMESPACE` renamed to `SESSION_NAME`.
+* fix: The inactivity timeout now applies; a timed out session is emptied and remains usable.
+* fix: `enableRememberMe()` and the `remember_me` option persist the session, including on later requests.
 * fix: Flash messages expire at the end of the request after the one that set them.
 * update: PHP 8.6 or later is now required.

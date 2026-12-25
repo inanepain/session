@@ -53,7 +53,7 @@ All methods are static. Call `init()` first; only `init()`, `setTimeout()`, `set
 [cols="2,3a"]
 |===
 | Method | Description
-| `enableRememberMe(int\|string\|Timespan $lifetime = '30days'): void` | Set the cookie lifetime in seconds, as a duration or `Timespan`, and regenerate the ID. See the caution in Configuration.
+| `enableRememberMe(int\|string\|Timespan $lifetime = '30days'): void` | Set the cookie lifetime in seconds, as a duration or `Timespan`, and regenerate the ID. Also remembered on later requests; see Configuration.
 | `isRememberMe(): bool` | Currently persistent?
 |===
 
