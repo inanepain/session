@@ -1,10 +1,12 @@
 = Quick Start
 
 == Basic Usage
-Require the file and initialise:
+Load the Composer autoloader and initialise before any output:
 
 [source,php]
 ----
+use Inane\Session\SessionManager;
+
 SessionManager::init([
     'name' => 'MYAPP_SESSID',
     // 'cookie_secure' => true,  // HTTPS only
@@ -20,7 +22,7 @@ SessionManager::flash('success', 'Login successful!');
 header('Location: /dashboard');
 exit;
 
-// In dashboard.php
+// In dashboard.php, after the same init() call
 if (SessionManager::hasFlash('success')) {
     echo SessionManager::getFlash('success');
 }
@@ -30,18 +32,20 @@ SessionManager::destroy();
 ----
 
 == Namespaced Sessions
-Use the base class `SessionNamespace` for modular access:
+Extend `SessionNamespace` for modular access, naming the namespace with `SESSION_NAME`:
 
 [source,php]
 ----
+use Inane\Session\SessionNamespace;
+
 class UserSession extends SessionNamespace
 {
-    protected const NAMESPACE = 'user';
+    protected const string SESSION_NAME = 'user';
 }
 
 class CartSession extends SessionNamespace
 {
-    protected const NAMESPACE = 'cart';
+    protected const string SESSION_NAME = 'cart';
 }
 
 // Usage
@@ -49,3 +53,5 @@ UserSession::set('id', 456);
 CartSession::set('items', ['item1']);
 echo UserSession::get('id');  // 456
 ----
+
+A call on a namespace class switches `SessionManager` to that namespace, where it stays. It also calls `init()` with the default options, so call `SessionManager::init()` first when you need others. Flash messages are shared by all namespaces.

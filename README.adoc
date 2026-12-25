@@ -40,17 +40,17 @@ periodic ID regeneration, and inactivity timeouts. It supports namespacing to av
 for persistent sessions across browser closes.
 
 Key features:
-* Automatic secure session initialization.
-* Namespaced storage to organize data (e.g., user, cart).
+
+* Secure session defaults, applied by `init()`.
+* Namespaced storage to organise data (e.g., user, cart).
 * Flash messages for one-time notifications.
 * Configurable timeouts and regeneration intervals.
-* Memory-safe handling for large sessions.
 * Persistent sessions via "remember me" (30-day default).
 
-This library is dependency-free, PSR-compliant, and production-ready.
+It depends on `inanepain/stdlib` and `inanepain/datetime`.
 
 == Why SessionManager?
-Native PHP sessions are powerful but lack secure defaults and organization.
+Native PHP sessions are powerful but lack secure defaults and organisation.
 SessionManager wraps `session_*` functions with best practices, preventing common pitfalls like fixation attacks and key conflicts.
 
 :leveloffset!:
@@ -67,6 +67,8 @@ SessionManager wraps `session_*` functions with best practices, preventing commo
 composer require {pkg-id}
 ----
 
+Requires PHP 8.6 or later.
+
 :leveloffset!:
 
 <<<
@@ -76,10 +78,12 @@ composer require {pkg-id}
 = Quick Start
 
 == Basic Usage
-Require the file and initialise:
+Load the Composer autoloader and initialise before any output:
 
 [source,php]
 ----
+use Inane\Session\SessionManager;
+
 SessionManager::init([
     'name' => 'MYAPP_SESSID',
     // 'cookie_secure' => true,  // HTTPS only
@@ -95,7 +99,7 @@ SessionManager::flash('success', 'Login successful!');
 header('Location: /dashboard');
 exit;
 
-// In dashboard.php
+// In dashboard.php, after the same init() call
 if (SessionManager::hasFlash('success')) {
     echo SessionManager::getFlash('success');
 }
@@ -105,18 +109,20 @@ SessionManager::destroy();
 ----
 
 == Namespaced Sessions
-Use the base class `SessionNamespace` for modular access:
+Extend `SessionNamespace` for modular access, naming the namespace with `SESSION_NAME`:
 
 [source,php]
 ----
+use Inane\Session\SessionNamespace;
+
 class UserSession extends SessionNamespace
 {
-    protected const NAMESPACE = 'user';
+    protected const string SESSION_NAME = 'user';
 }
 
 class CartSession extends SessionNamespace
 {
-    protected const NAMESPACE = 'cart';
+    protected const string SESSION_NAME = 'cart';
 }
 
 // Usage
@@ -124,6 +130,8 @@ UserSession::set('id', 456);
 CartSession::set('items', ['item1']);
 echo UserSession::get('id');  // 456
 ----
+
+A call on a namespace class switches `SessionManager` to that namespace, where it stays. It also calls `init()` with the default options, so call `SessionManager::init()` first when you need others. Flash messages are shared by all namespaces.
 
 :leveloffset!:
 
@@ -133,7 +141,7 @@ echo UserSession::get('id');  // 456
 
 = Configuration
 
-Pass options to `init()` to customize behaviour. Defaults are secure.
+Pass options to `init()` to customise behaviour. Defaults are secure.
 
 [options="header"]
 |===
@@ -147,11 +155,8 @@ Pass options to `init()` to customize behaviour. Defaults are secure.
 | use_strict_mode | bool | true | Reject uninit sessions.
 | use_only_cookies | bool | true | No URL param fallback.
 | name | string | PHPSESSID | Session cookie name.
-| gc_maxlifetime | int | 1440 | Garbage collection (minutes).
-| memory_limit | string | null | Temp boost (e.g., '2G'; dev only).
-| max_session_size | int | 104857600 | Clear if >100MB (bytes).
-| force_clear | bool | false | Nuke session on init (dev).
-| remember_me | bool | false | Auto-set lifetime to 30 days.
+| gc_maxlifetime | int | 1440 | Seconds before unused session data may be garbage collected.
+| remember_me | bool | false | Set the lifetime to 30 days when `cookie_lifetime` is 0.
 |===
 
 Example with persistent session:
@@ -163,13 +168,7 @@ SessionManager::init([
 ]);
 ----
 
-Runtime toggles:
-[source,php]
-----
-SessionManager::enableRememberMe(86400 * 7);  // 1 week
-SessionManager::disableRememberMe();  // Back to session-only
-echo SessionManager::isRememberMe() ? 'Persistent' : 'Temporary';
-----
+CAUTION: Choose persistence with the `init()` options. `enableRememberMe()` is called on an active session, where PHP refuses to change the cookie lifetime, so it currently only raises a warning and regenerates the ID. There is no method to disable a persistent session; `destroy()` ends it.
 
 :leveloffset!:
 
@@ -179,9 +178,9 @@ echo SessionManager::isRememberMe() ? 'Persistent' : 'Temporary';
 
 = API Reference
 
-All methods are static. Call `init()` first.
+All methods are static. Call `init()` first; only `init()`, `setTimeout()`, `setRegenerateInterval()` and `currentNamespace()` work without it, the others throw `Inane\Stdlib\Exception\RuntimeException`. An empty key or namespace throws `Inane\Stdlib\Exception\InvalidArgumentException`.
 
-== Initialization
+== Initialisation
 [cols="2,3a"]
 |===
 | Method | Description
@@ -196,7 +195,7 @@ All methods are static. Call `init()` first.
 | `get(string $key, mixed $default = null): mixed` | Retrieve value.
 | `has(string $key): bool` | Key exists?
 | `delete(string $key): void` | Remove key.
-| `all(): array` | All namespace data.
+| `all(): array` | All namespace data, including internal keys such as `\\__last_activity__`.
 | `clear(): void` | Empty current namespace.
 |===
 
@@ -212,7 +211,7 @@ All methods are static. Call `init()` first.
 [cols="2,3a"]
 |===
 | Method | Description
-| `flash(string $key, mixed $value): void` | Set for next request.
+| `flash(string $key, mixed $value): void` | Keep until read, or until the end of the next request. Not namespaced.
 | `getFlash(string $key, mixed $default = null): mixed` | Get and erase.
 | `hasFlash(string $key): bool` | Exists? (non-destructive).
 |===
@@ -222,8 +221,8 @@ All methods are static. Call `init()` first.
 |===
 | Method | Description
 | `regenerate(bool $deleteOld = true): void` | New ID; updates activity.
-| `setRegenerateInterval(int $seconds): void` | Interval (min 60s).
-| `setTimeout(int $seconds): void` | Inactivity timeout (min 1s).
+| `setRegenerateInterval(int $seconds): void` | ID regeneration interval; 60 or less sets the default of 600.
+| `setTimeout(int $seconds): void` | Inactivity timeout, used by `init()`; 0 or less sets the default of 1800.
 | `destroy(): void` | Full logout (clears data/cookie).
 | `id(): string` | Raw session ID.
 |===
@@ -232,10 +231,13 @@ All methods are static. Call `init()` first.
 [cols="2,3a"]
 |===
 | Method | Description
-| `enableRememberMe(int $lifetime = 2592000): void` | Enable persistent (regenerates ID).
-| `disableRememberMe(): void` | Disable (session-only).
+| `enableRememberMe(int\|string\|Timespan $lifetime = '30days'): void` | Set the cookie lifetime in seconds, as a duration or `Timespan`, and regenerate the ID. See the caution in Configuration.
 | `isRememberMe(): bool` | Currently persistent?
 |===
+
+== SessionNamespace
+
+Subclasses set `SESSION_NAME` (default `default`) and have the static methods `set`, `get`, `has`, `delete`, `all`, `clear`, `flash`, `getFlash`, `hasFlash`, `id`, `regenerate` and `destroy`.
 
 :leveloffset!:
 
@@ -248,11 +250,11 @@ All methods are static. Call `init()` first.
 == Login with Remember Me
 [source,php]
 ----
-SessionManager::init(['remember_me' => $_POST['remember'] ?? false]);
+SessionManager::init(['remember_me' => isset($_POST['remember'])]);
 
-if (authenticate($_POST['email'], $_POST['password'])) {
+if ($user = authenticate($_POST['email'], $_POST['password'])) { // your own check
+    SessionManager::regenerate();
     SessionManager::set('user_id', $user->id);
-    SessionManager::enableRememberMe();  // If checkbox checked
     SessionManager::flash('success', 'Welcome!');
     header('Location: /dashboard');
 } else {
@@ -261,12 +263,15 @@ if (authenticate($_POST['email'], $_POST['password'])) {
 ----
 
 == Namespaced E-Commerce
+
+Using the `UserSession` and `CartSession` classes from the Quick Start.
+
 [source,php]
 ----
 UserSession::set('logged_in', true);
 CartSession::set('total', 99.99);
-echo CartSession::all();  // ['total' => 99.99]
-SessionManager::namespace('user');  // Switch back
+echo CartSession::get('total');       // 99.99
+SessionManager::namespace('default'); // Switch back
 ----
 
 :leveloffset!:
@@ -278,10 +283,9 @@ SessionManager::namespace('user');  // Switch back
 = Security Considerations
 
 * **Defaults**: HTTP-only, SameSite=Lax, strict mode enabled.
-* **Regeneration**: Auto every 10min; manual via `regenerate()`.
-* **Timeouts**: 30min inactivity → auto-destroy.
+* **Regeneration**: `init()` regenerates the ID when the last regeneration is more than 10min old; manual via `regenerate()`.
+* **Timeouts**: `init()` checks for 30min of inactivity, but regeneration runs first and counts as activity, so with the default intervals the check does not currently fire. Do not rely on it; store and check your own timestamp.
 * **Persistent Sessions**: Use secure cookies; validate user on resume (e.g., DB token).
 * **Large Data**: Avoid storing files/objects; use DB/Redis for >1MB.
-* **File Handler**: Auto-clears oversized/corrupt sessions; consider Redis for scale.
 
 :leveloffset!:

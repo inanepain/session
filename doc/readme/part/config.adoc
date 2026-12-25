@@ -1,6 +1,6 @@
 = Configuration
 
-Pass options to `init()` to customize behaviour. Defaults are secure.
+Pass options to `init()` to customise behaviour. Defaults are secure.
 
 [options="header"]
 |===
@@ -14,11 +14,8 @@ Pass options to `init()` to customize behaviour. Defaults are secure.
 | use_strict_mode | bool | true | Reject uninit sessions.
 | use_only_cookies | bool | true | No URL param fallback.
 | name | string | PHPSESSID | Session cookie name.
-| gc_maxlifetime | int | 1440 | Garbage collection (minutes).
-| memory_limit | string | null | Temp boost (e.g., '2G'; dev only).
-| max_session_size | int | 104857600 | Clear if >100MB (bytes).
-| force_clear | bool | false | Nuke session on init (dev).
-| remember_me | bool | false | Auto-set lifetime to 30 days.
+| gc_maxlifetime | int | 1440 | Seconds before unused session data may be garbage collected.
+| remember_me | bool | false | Set the lifetime to 30 days when `cookie_lifetime` is 0.
 |===
 
 Example with persistent session:
@@ -30,10 +27,4 @@ SessionManager::init([
 ]);
 ----
 
-Runtime toggles:
-[source,php]
-----
-SessionManager::enableRememberMe(86400 * 7);  // 1 week
-SessionManager::disableRememberMe();  // Back to session-only
-echo SessionManager::isRememberMe() ? 'Persistent' : 'Temporary';
-----
+CAUTION: Choose persistence with the `init()` options. `enableRememberMe()` is called on an active session, where PHP refuses to change the cookie lifetime, so it currently only raises a warning and regenerates the ID. There is no method to disable a persistent session; `destroy()` ends it.

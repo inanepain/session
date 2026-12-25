@@ -1,8 +1,8 @@
 = API Reference
 
-All methods are static. Call `init()` first.
+All methods are static. Call `init()` first; only `init()`, `setTimeout()`, `setRegenerateInterval()` and `currentNamespace()` work without it, the others throw `Inane\Stdlib\Exception\RuntimeException`. An empty key or namespace throws `Inane\Stdlib\Exception\InvalidArgumentException`.
 
-== Initialization
+== Initialisation
 [cols="2,3a"]
 |===
 | Method | Description
@@ -17,7 +17,7 @@ All methods are static. Call `init()` first.
 | `get(string $key, mixed $default = null): mixed` | Retrieve value.
 | `has(string $key): bool` | Key exists?
 | `delete(string $key): void` | Remove key.
-| `all(): array` | All namespace data.
+| `all(): array` | All namespace data, including internal keys such as `\\__last_activity__`.
 | `clear(): void` | Empty current namespace.
 |===
 
@@ -33,7 +33,7 @@ All methods are static. Call `init()` first.
 [cols="2,3a"]
 |===
 | Method | Description
-| `flash(string $key, mixed $value): void` | Set for next request.
+| `flash(string $key, mixed $value): void` | Keep until read, or until the end of the next request. Not namespaced.
 | `getFlash(string $key, mixed $default = null): mixed` | Get and erase.
 | `hasFlash(string $key): bool` | Exists? (non-destructive).
 |===
@@ -43,8 +43,8 @@ All methods are static. Call `init()` first.
 |===
 | Method | Description
 | `regenerate(bool $deleteOld = true): void` | New ID; updates activity.
-| `setRegenerateInterval(int $seconds): void` | Interval (min 60s).
-| `setTimeout(int $seconds): void` | Inactivity timeout (min 1s).
+| `setRegenerateInterval(int $seconds): void` | ID regeneration interval; 60 or less sets the default of 600.
+| `setTimeout(int $seconds): void` | Inactivity timeout, used by `init()`; 0 or less sets the default of 1800.
 | `destroy(): void` | Full logout (clears data/cookie).
 | `id(): string` | Raw session ID.
 |===
@@ -53,7 +53,10 @@ All methods are static. Call `init()` first.
 [cols="2,3a"]
 |===
 | Method | Description
-| `enableRememberMe(int $lifetime = 2592000): void` | Enable persistent (regenerates ID).
-| `disableRememberMe(): void` | Disable (session-only).
+| `enableRememberMe(int\|string\|Timespan $lifetime = '30days'): void` | Set the cookie lifetime in seconds, as a duration or `Timespan`, and regenerate the ID. See the caution in Configuration.
 | `isRememberMe(): bool` | Currently persistent?
 |===
+
+== SessionNamespace
+
+Subclasses set `SESSION_NAME` (default `default`) and have the static methods `set`, `get`, `has`, `delete`, `all`, `clear`, `flash`, `getFlash`, `hasFlash`, `id`, `regenerate` and `destroy`.

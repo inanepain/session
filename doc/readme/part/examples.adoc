@@ -3,11 +3,11 @@
 == Login with Remember Me
 [source,php]
 ----
-SessionManager::init(['remember_me' => $_POST['remember'] ?? false]);
+SessionManager::init(['remember_me' => isset($_POST['remember'])]);
 
-if (authenticate($_POST['email'], $_POST['password'])) {
+if ($user = authenticate($_POST['email'], $_POST['password'])) { // your own check
+    SessionManager::regenerate();
     SessionManager::set('user_id', $user->id);
-    SessionManager::enableRememberMe();  // If checkbox checked
     SessionManager::flash('success', 'Welcome!');
     header('Location: /dashboard');
 } else {
@@ -16,10 +16,13 @@ if (authenticate($_POST['email'], $_POST['password'])) {
 ----
 
 == Namespaced E-Commerce
+
+Using the `UserSession` and `CartSession` classes from the Quick Start.
+
 [source,php]
 ----
 UserSession::set('logged_in', true);
 CartSession::set('total', 99.99);
-echo CartSession::all();  // ['total' => 99.99]
-SessionManager::namespace('user');  // Switch back
+echo CartSession::get('total');       // 99.99
+SessionManager::namespace('default'); // Switch back
 ----

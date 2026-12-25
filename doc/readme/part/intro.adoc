@@ -6,15 +6,15 @@ periodic ID regeneration, and inactivity timeouts. It supports namespacing to av
 for persistent sessions across browser closes.
 
 Key features:
-* Automatic secure session initialization.
-* Namespaced storage to organize data (e.g., user, cart).
+
+* Secure session defaults, applied by `init()`.
+* Namespaced storage to organise data (e.g., user, cart).
 * Flash messages for one-time notifications.
 * Configurable timeouts and regeneration intervals.
-* Memory-safe handling for large sessions.
 * Persistent sessions via "remember me" (30-day default).
 
-This library is dependency-free, PSR-compliant, and production-ready.
+It depends on `inanepain/stdlib` and `inanepain/datetime`.
 
 == Why SessionManager?
-Native PHP sessions are powerful but lack secure defaults and organization.
+Native PHP sessions are powerful but lack secure defaults and organisation.
 SessionManager wraps `session_*` functions with best practices, preventing common pitfalls like fixation attacks and key conflicts.
